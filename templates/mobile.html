@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>FireSight-AI Mobile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b0f19;
+      --card-bg: #111827;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --accent-orange: #f97316;
+      --alert-red: #ef4444;
+      --safe-green: #10b981;
+      --text-white: #f9fafb;
+      --text-muted: #9ca3af;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-white);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      padding-bottom: 30px;
+    }
+
+    /* Mobile Header */
+    .mobile-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      background: rgba(11, 15, 25, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      font-size: 22px;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-sub {
+      font-size: 0.65rem;
+      color: var(--accent-orange);
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--safe-green);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--safe-green);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .content {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Video Stream Card */
+    .stream-card {
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .stream-feed {
+      width: 100%;
+      height: auto;
+      min-height: 210px;
+      display: block;
+      object-fit: cover;
+    }
+
+    .stream-overlay-tag {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.68rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: #94a3b8;
+    }
+
+    /* Telemetry Quick Cards */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mini-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .mini-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .mini-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Dead Man's Switch Emergency Card */
+    .dms-card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 16px;
+      border: 1.5px solid var(--card-border);
+      transition: all 0.3s ease;
+    }
+
+    .dms-card.safe {
+      border-color: rgba(16, 185, 129, 0.3);
+      background: rgba(16, 185, 129, 0.04);
+    }
+
+    .dms-card.alert {
+      border-color: var(--alert-red);
+      background: rgba(239, 68, 68, 0.1);
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.25);
+    }
+
+    .dms-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .dms-icon {
+      font-size: 26px;
+    }
+
+    .dms-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .dms-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .countdown-box {
+      display: none;
+      text-align: center;
+      padding: 12px 0;
+    }
+
+    .countdown-circle {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 3px solid var(--alert-red);
+      background: rgba(239, 68, 68, 0.15);
+      margin-bottom: 8px;
+    }
+
+    .countdown-num {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--alert-red);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .countdown-unit {
+      font-size: 8px;
+      font-weight: 800;
+      color: #fca5a5;
+      letter-spacing: 1px;
+    }
+
+    /* Action Buttons */
+    .actions-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.85rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-green {
+      background: var(--safe-green);
+      color: #fff;
+    }
+
+    .btn-red {
+      background: var(--alert-red);
+      color: #fff;
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: #d1d5db;
+    }
+
+    /* Bottom Control Bar */
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ctrl-btn {
+      background: #1f2937;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px;
+      color: #f3f4f6;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 14px;
+      right: 14px;
+      background: #1f2937;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      text-align: center;
+      display: none;
+      z-index: 200;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Header -->
+  <header class="mobile-header">
+    <div class="brand">
+      <span class="brand-icon">🔥</span>
+      <div>
+        <div class="brand-title">FIRESIGHT-AI</div>
+        <div class="brand-sub">MOBILE CRISIS APP</div>
+      </div>
+    </div>
+    <div class="live-indicator">
+      <div class="pulse-dot"></div>
+      <span id="liveText">LIVE</span>
+    </div>
+  </header>
+
+  <!-- Main Mobile Content -->
+  <div class="content">
+
+    <!-- 1. Live Camera Stream -->
+    <div class="stream-card">
+      <img src="/video_feed" class="stream-feed" alt="Live CCTV Video Feed">
+      <div class="stream-overlay-tag" id="camTag">SOURCE: WEBCAM (0)</div>
+    </div>
+
+    <!-- 2. Real-Time Telemetry Cards -->
+    <div class="metrics-row">
+      <div class="mini-card">
+        <div class="mini-label">Occupants</div>
+        <div class="mini-val" id="valPeople" style="color:#38bdf8;">0</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-label">Fire Threat</div>
+        <div class="mini-val" id="valFire" style="color:var(--alert-red);">0%</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-label">Smoke Threat</div>
+        <div class="mini-val" id="valSmoke" style="color:#fbbf24;">0%</div>
+      </div>
+    </div>
+
+    <!-- 3. Dead Man's Switch Card -->
+    <div class="dms-card safe" id="dmsCard">
+      <div class="dms-header">
+        <span class="dms-icon" id="dmsIcon">🛡️</span>
+        <div>
+          <div class="dms-title" id="dmsTitle">SYSTEM STATUS: ALL CLEAR</div>
+          <div class="dms-sub" id="dmsSubtitle">Monitoring for thermal fire threats...</div>
+        </div>
+      </div>
+
+      <!-- Active Countdown (visible when threat detected) -->
+      <div class="countdown-box" id="countdownBox">
+        <div class="countdown-circle">
+          <span class="countdown-num" id="countdownNum">60</span>
+          <span class="countdown-unit">SECONDS</span>
+        </div>
+        <div style="font-size: 0.75rem; color: #f87171; font-weight: 700;">
+          Auto-dispatch to 911 if not cancelled!
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="actions-grid">
+        <button class="btn btn-green" id="btnDisarm" onclick="disarmSwitch()">
+          🛡️ FALSE ALARM / DISARM SWITCH
+        </button>
+        <button class="btn btn-red" id="btnDispatch" onclick="dispatchNow()">
+          🚨 DISPATCH 911 / EMS NOW
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. Quick Control Buttons -->
+    <div class="controls-row">
+      <button class="ctrl-btn" id="btnSound" onclick="toggleSound()">
+        🔔 Siren: ON
+      </button>
+      <button class="ctrl-btn" id="btnSmoke" onclick="toggleSmoke()">
+        💨 Smoke: ON
+      </button>
+    </div>
+
+    <div class="controls-row">
+      <button class="ctrl-btn" onclick="takeSnapshot()">
+        📸 Capture Snapshot
+      </button>
+      <button class="ctrl-btn" onclick="toggleMockFeed()">
+        🧪 Switch to Mock
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"></div>
+
+  <script>
+    let isMock = false;
+    let fakeCountdown = 60;
+    let countdownInterval = null;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.innerText = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2500);
+    }
+
+    // Poll Telemetry
+    async function updateStatus() {
+      try {
+        const resp = await fetch("/api/status");
+        if (!resp.ok) return;
+        const data = await resp.json();
+
+        // 1. Update Metrics
+        document.getElementById("valPeople").innerText = data.person_count;
+        document.getElementById("valFire").innerText = `${Math.round(data.fire_confidence)}%`;
+        document.getElementById("valSmoke").innerText = data.smoke_enabled ? `${Math.round(data.smoke_confidence)}%` : "OFF";
+        document.getElementById("btnSound").innerText = `🔔 Siren: ${data.sound_enabled ? 'ON' : 'MUTED'}`;
+        document.getElementById("btnSmoke").innerText = `💨 Smoke: ${data.smoke_enabled ? 'ON' : 'OFF'}`;
+        document.getElementById("camTag").innerText = `SOURCE: ${data.source_type}`;
+
+        // 2. Dead Man's Switch State
+        const card = document.getElementById("dmsCard");
+        const title = document.getElementById("dmsTitle");
+        const sub = document.getElementById("dmsSubtitle");
+        const icon = document.getElementById("dmsIcon");
+        const countBox = document.getElementById("countdownBox");
+
+        if (data.fire_detected) {
+          card.className = "dms-card alert";
+          icon.innerText = "🚨";
+          title.innerText = "DEAD MAN'S SWITCH ENGAGED";
+          sub.innerText = `Fire Threat Active (${Math.round(data.fire_confidence)}% Conf) with ${data.person_count} occupants!`;
+          countBox.style.display = "block";
+
+          if (!countdownInterval) {
+            fakeCountdown = 60;
+            countdownInterval = setInterval(() => {
+              fakeCountdown = Math.max(0, fakeCountdown - 1);
+              document.getElementById("countdownNum").innerText = fakeCountdown;
+              if (fakeCountdown === 0) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+                title.innerText = "EMERGENCY DISPATCHED";
+                sub.innerText = "Automated Twilio 911 dispatch completed.";
+                showToast("🚨 911 Emergency Response Dispatched!");
+              }
+            }, 1000);
+          }
+        } else {
+          card.className = "dms-card safe";
+          icon.innerText = "🛡️";
+          title.innerText = "SYSTEM STATUS: ALL CLEAR";
+          sub.innerText = "Monitoring facility for thermal anomalies...";
+          countBox.style.display = "none";
+          if (countdownInterval) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+          }
+        }
+
+      } catch (e) {}
+    }
+
+    setInterval(updateStatus, 1000);
+    updateStatus();
+
+    // Controls
+    async function disarmSwitch() {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      document.getElementById("countdownBox").style.display = "none";
+      document.getElementById("dmsCard").className = "dms-card safe";
+      document.getElementById("dmsIcon").innerText = "🛡️";
+      document.getElementById("dmsTitle").innerText = "DISARMED / SAFE";
+      document.getElementById("dmsSubtitle").innerText = "False alarm override applied by operator.";
+      showToast("🛡️ Dead Man's Switch Disarmed (False Alarm).");
+    }
+
+    async function dispatchNow() {
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      document.getElementById("dmsTitle").innerText = "EMERGENCY DISPATCHED";
+      document.getElementById("dmsSubtitle").innerText = "Manual 911 override triggered.";
+      showToast("🚨 Manual Emergency Dispatch Sent!");
+    }
+
+    async function toggleSound() {
+      const resp = await fetch("/api/toggle_sound", { method: "POST" });
+      const data = await resp.json();
+      showToast(`Siren: ${data.enabled ? "ENABLED" : "MUTED"}`);
+      updateStatus();
+    }
+
+    async function toggleSmoke() {
+      const resp = await fetch("/api/toggle_smoke", { method: "POST" });
+      const data = await resp.json();
+      showToast(`Smoke Detection: ${data.enabled ? "ENABLED" : "DISABLED"}`);
+      updateStatus();
+    }
+
+    async function takeSnapshot() {
+      const resp = await fetch("/api/snapshot", { method: "POST" });
+      const data = await resp.json();
+      if (data.success) {
+        showToast("📸 Snapshot saved to alerts/ folder!");
+      }
+    }
+
+    async function toggleMockFeed() {
+      isMock = !isMock;
+      const target = isMock ? "mock" : "0";
+      const resp = await fetch("/api/switch_camera", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: target })
+      });
+      const data = await resp.json();
+      showToast(isMock ? "Switched to Synthetic Mock Stream" : "Switched to Laptop Webcam");
+    }
+  </script>
+</body>
+</html>

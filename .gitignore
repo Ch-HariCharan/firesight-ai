@@ -1,0 +1,40 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Weights & Models (as requested)
+weights/*.pt
+*.pt
+*.onnx
+*.engine
+
+# Captured Alert snapshots and video clips
+alerts/*.jpg
+alerts/*.png
+!alerts/.gitkeep
+vision/incidents/*.mp4
+!vision/incidents/.gitkeep
+backend/static/alerts/*.jpg
+!backend/static/alerts/.gitkeep
+
+# Node.js dependencies
+node_modules/
+.expo/
+dist/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Ultralytics runs & cache
+runs/
+*.log

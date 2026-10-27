@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FireSight-AI | CCTV Surveillance & Threat Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090c13;
+      --bg-card: #111624;
+      --bg-card-hover: #161d30;
+      --border-color: #1e293b;
+      --border-focus: #3b82f6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #0ea5e9;
+      --accent-cyan: #06b6d4;
+      --alert-red: #ef4444;
+      --alert-red-glow: rgba(239, 68, 68, 0.35);
+      --alert-amber: #f59e0b;
+      --safe-green: #10b981;
+      --safe-green-glow: rgba(16, 185, 129, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top Navigation Bar */
+    header {
+      background: rgba(17, 22, 36, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #f97316, #ef4444);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 16px rgba(249, 115, 22, 0.4);
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .header-center {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--safe-green);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .live-pulse {
+      width: 8px;
+      height: 8px;
+      background-color: var(--safe-green);
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .clock-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      background: rgba(30, 41, 59, 0.5);
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      padding: 20px 24px;
+      max-width: 1720px;
+      width: 100%;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 20px;
+    }
+
+    @media (max-width: 1200px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left Column: Video Feed & Event Log */
+    .viewport-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .video-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .video-header {
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.7);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .video-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .source-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      background: rgba(14, 165, 233, 0.15);
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      color: var(--accent-cyan);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .video-container {
+      position: relative;
+      background: #000;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #streamView {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Danger Perimeter Strobe */
+    .danger-border {
+      position: absolute;
+      inset: 0;
+      border: 4px solid var(--alert-red);
+      pointer-events: none;
+      animation: alertBlink 1s infinite alternate;
+      display: none;
+    }
+
+    @keyframes alertBlink {
+      from { opacity: 0.4; }
+      to { opacity: 1; box-shadow: inset 0 0 20px var(--alert-red-glow); }
+    }
+
+    /* Global Alert Banner */
+    .alert-banner {
+      padding: 12px 18px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.3s ease;
+    }
+
+    .banner-safe {
+      background: rgba(16, 185, 129, 0.15);
+      border-top: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--safe-green);
+    }
+
+    .banner-alert {
+      background: rgba(239, 68, 68, 0.25);
+      border-top: 1px solid var(--alert-red);
+      color: #fca5a5;
+      animation: alertBgPulse 1s infinite alternate;
+    }
+
+    @keyframes alertBgPulse {
+      from { background: rgba(239, 68, 68, 0.2); }
+      to { background: rgba(239, 68, 68, 0.4); }
+    }
+
+    /* Right Column: Telemetry Cards & Controls */
+    .control-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+      background: var(--border-color);
+    }
+
+    .metric-card.people::before { background: var(--accent-cyan); }
+    .metric-card.fire::before { background: var(--alert-red); }
+    .metric-card.smoke::before { background: var(--alert-amber); }
+    .metric-card.fps::before { background: var(--safe-green); }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .metric-icon {
+      font-size: 16px;
+    }
+
+    .metric-value {
+      font-size: 2rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .metric-footer {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .threat-badge {
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-clear { background: rgba(16, 185, 129, 0.15); color: var(--safe-green); }
+    .badge-danger { background: rgba(239, 68, 68, 0.25); color: var(--alert-red); }
+    .badge-warning { background: rgba(245, 158, 11, 0.25); color: var(--alert-amber); }
+
+    /* CCTV Camera Switcher Panel */
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 10px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .btn-preset {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-preset:hover {
+      background: #334155;
+      border-color: var(--accent-blue);
+    }
+
+    .btn-preset.active {
+      background: rgba(14, 165, 233, 0.2);
+      border-color: var(--accent-blue);
+      color: #38bdf8;
+    }
+
+    .cctv-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cctv-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .cctv-input {
+      flex: 1;
+      background: #0b0f19;
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .cctv-input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .btn-connect {
+      background: var(--accent-blue);
+      border: none;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s;
+    }
+
+    .btn-connect:hover {
+      background: #0284c7;
+    }
+
+    /* Actions & Sensitivity */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-action {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 10px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-action:hover {
+      background: #334155;
+    }
+
+    .btn-snapshot {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--safe-green);
+    }
+
+    .btn-snapshot:hover {
+      background: rgba(16, 185, 129, 0.25);
+    }
+
+    /* Incident Log */
+    .log-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .log-table th {
+      text-align: left;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .log-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+    }
+
+    /* Slider Container */
+    .slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #1e293b;
+      outline: none;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      cursor: pointer;
+    }
+
+    /* Toast banner */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      border: 1px solid var(--border-color);
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 1000;
+    }
+
+    #toast.show {
+      display: flex;
+      animation: slideUp 0.3s forwards;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🔥</div>
+      <div>
+        <div class="brand-title">FireSight-AI <span style="font-size:0.75rem; color:#0ea5e9; font-weight:400;">v2.0</span></div>
+        <div class="brand-subtitle">CCTV & Threat Command Center</div>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <div class="live-badge">
+        <div class="live-pulse"></div>
+        <span id="headerLiveStatus">ONLINE</span>
+      </div>
+      <div class="clock-badge" id="liveClock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main>
+    
+    <!-- Left Column: Video Viewport -->
+    <div class="viewport-col">
+      <div class="video-card">
+        <div class="video-header">
+          <div class="video-title">
+            <span>SURVEILLANCE FEED</span>
+            <span class="source-tag" id="sourceTypeBadge">LAPTOP WEBCAM [0]</span>
+          </div>
+          <div style="font-family:'JetBrains Mono', monospace; font-size:0.75rem; color:var(--text-muted);" id="feedDimensions">
+            HD 1280x720
+          </div>
+        </div>
+
+        <div class="video-container">
+          <img id="streamView" src="/video_feed" alt="Surveillance Video Feed">
+          <div class="danger-border" id="dangerBorder"></div>
+        </div>
+
+        <div class="alert-banner banner-safe" id="alertBanner">
+          <div id="bannerText">🛡️ STATUS: NORMAL — NO THREATS DETECTED</div>
+          <div style="font-family:'JetBrains Mono', monospace; font-size:0.8rem;" id="bannerTimestamp">SECURE</div>
+        </div>
+      </div>
+
+      <!-- Chronological Incident Log -->
+      <div class="log-card">
+        <div class="panel-title">
+          <span>📋 REAL-TIME INCIDENT & EVENT LOG</span>
+        </div>
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>TIME</th>
+              <th>EVENT TYPE</th>
+              <th>INCIDENT DETAILS</th>
+              <th>SEVERITY</th>
+            </tr>
+          </thead>
+          <tbody id="incidentTableBody">
+            <tr>
+              <td colspan="4" style="text-align:center; color:#64748b;">Awaiting surveillance stream telemetry...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Column: Telemetry Cards & CCTV Switcher -->
+    <div class="control-col">
+      
+      <!-- Telemetry Cards Grid -->
+      <div class="metrics-grid">
+        
+        <!-- People Card -->
+        <div class="metric-card people">
+          <div class="metric-header">
+            <span class="metric-label">PEOPLE PRESENT</span>
+            <span class="metric-icon">👥</span>
+          </div>
+          <div class="metric-value" id="valPeople">0</div>
+          <div class="metric-footer">
+            <span id="peopleSubtitle">Zero in room</span>
+            <span class="threat-badge badge-clear" id="peopleBadge">CLEAR</span>
+          </div>
+        </div>
+
+        <!-- Fire Threat Card -->
+        <div class="metric-card fire">
+          <div class="metric-header">
+            <span class="metric-label">FIRE THREAT</span>
+            <span class="metric-icon">🔥</span>
+          </div>
+          <div class="metric-value" id="valFire" style="color:var(--alert-red);">0.0%</div>
+          <div class="metric-footer">
+            <span>Confidence</span>
+            <span class="threat-badge badge-clear" id="fireBadge">SAFE</span>
+          </div>
+        </div>
+
+        <!-- Smoke Threat Card -->
+        <div class="metric-card smoke">
+          <div class="metric-header">
+            <span class="metric-label">SMOKE THREAT</span>
+            <span class="metric-icon">💨</span>
+          </div>
+          <div class="metric-value" id="valSmoke" style="color:var(--alert-amber);">0.0%</div>
+          <div class="metric-footer">
+            <span>Confidence</span>
+            <span class="threat-badge badge-clear" id="smokeBadge">SAFE</span>
+          </div>
+        </div>
+
+        <!-- FPS / Telemetry Card -->
+        <div class="metric-card fps">
+          <div class="metric-header">
+            <span class="metric-label">STREAM FPS</span>
+            <span class="metric-icon">⚡</span>
+          </div>
+          <div class="metric-value" id="valFps" style="color:var(--safe-green);">0.0</div>
+          <div class="metric-footer">
+            <span>Latency</span>
+            <span style="font-family:'JetBrains Mono', monospace;" id="valLatency">-- ms</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- CCTV Camera Switcher Panel -->
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>📹 CCTV & CAMERA SOURCE CONTROLLER</span>
+        </div>
+
+        <div class="preset-grid">
+          <button class="btn-preset active" id="btnPreset0" onclick="switchCameraSource('0')">
+            💻 Laptop Webcam (0)
+          </button>
+          <button class="btn-preset" id="btnPreset1" onclick="switchCameraSource('1')">
+            🔌 USB Camera (1)
+          </button>
+          <button class="btn-preset" id="btnPresetMock" onclick="switchCameraSource('mock')">
+            🧪 Simulation (Mock)
+          </button>
+          <button class="btn-preset" id="btnPresetRtsp" onclick="focusCustomInput()">
+            🌐 RTSP CCTV / IP Cam
+          </button>
+        </div>
+
+        <div class="cctv-input-group">
+          <label class="cctv-label">Custom RTSP / HTTP Stream URL / Video Path:</label>
+          <div class="input-row">
+            <input type="text" id="customInput" class="cctv-input" placeholder="rtsp://192.168.1.100:554/stream or 0">
+            <button class="btn-connect" onclick="submitCustomSource()">Connect</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Command Actions -->
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>⚡ SURVEILLANCE CONTROLS</span>
+        </div>
+
+        <div class="action-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+          <button class="btn-action btn-snapshot" onclick="takeSnapshot()">
+            📸 Snapshot
+          </button>
+          <button class="btn-action" id="btnSoundToggle" onclick="toggleSound()">
+            🔔 Sound: ON
+          </button>
+          <button class="btn-action" id="btnSmokeToggle" onclick="toggleSmoke()">
+            💨 Smoke: ON
+          </button>
+        </div>
+
+        <div class="slider-box" style="margin-top:6px;">
+          <div class="slider-header">
+            <span>Fire Detection Sensitivity Threshold:</span>
+            <span id="sensValue" style="font-family:'JetBrains Mono'; font-weight:700;">0.40</span>
+          </div>
+          <input type="range" min="0.20" max="0.65" step="0.05" value="0.40" class="slider" id="sensSlider" onchange="updateSensitivity(this.value)">
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast">
+    <span id="toastIcon">ℹ️</span>
+    <span id="toastMessage">Notification message</span>
+  </div>
+
+  <script>
+    // Live Clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("liveClock").innerText = now.toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Show Toast
+    function showToast(msg, icon = "ℹ️") {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMessage").innerText = msg;
+      document.getElementById("toastIcon").innerText = icon;
+      toast.classList.add("show");
+      setTimeout(() => {
+        toast.classList.remove("show");
+      }, 3000);
+    }
+
+    // Telemetry Polling Loop
+    async function fetchStatus() {
+      try {
+        const resp = await fetch("/api/status");
+        if (!resp.ok) return;
+        const data = await resp.json();
+
+        // 1. Update Telemetry Cards
+        document.getElementById("valPeople").innerText = data.person_count;
+        document.getElementById("peopleSubtitle").innerText = data.person_count === 1 ? "1 person detected" : `${data.person_count} people detected`;
+        
+        const peopleBadge = document.getElementById("peopleBadge");
+        if (data.person_count > 0) {
+          peopleBadge.innerText = "ACTIVE";
+          peopleBadge.className = "threat-badge badge-clear";
+        } else {
+          peopleBadge.innerText = "NONE";
+          peopleBadge.className = "threat-badge badge-clear";
+        }
+
+        // Fire threat
+        document.getElementById("valFire").innerText = `${data.fire_confidence.toFixed(1)}%`;
+        const fireBadge = document.getElementById("fireBadge");
+        if (data.fire_detected) {
+          fireBadge.innerText = "CRITICAL";
+          fireBadge.className = "threat-badge badge-danger";
+        } else {
+          fireBadge.innerText = "SAFE";
+          fireBadge.className = "threat-badge badge-clear";
+        }
+
+        // Smoke threat
+        document.getElementById("valSmoke").innerText = data.smoke_enabled ? `${data.smoke_confidence.toFixed(1)}%` : "OFF";
+        const smokeBadge = document.getElementById("smokeBadge");
+        if (!data.smoke_enabled) {
+          smokeBadge.innerText = "DISABLED";
+          smokeBadge.className = "threat-badge badge-clear";
+        } else if (data.smoke_detected) {
+          smokeBadge.innerText = "WARNING";
+          smokeBadge.className = "threat-badge badge-warning";
+        } else {
+          smokeBadge.innerText = "CLEAR";
+          smokeBadge.className = "threat-badge badge-clear";
+        }
+
+        // FPS & Latency
+        document.getElementById("valFps").innerText = data.fps.toFixed(1);
+        document.getElementById("valLatency").innerText = `${data.latency_ms.toFixed(0)} ms`;
+
+        // 2. Banner and Danger Perimeter Strobe
+        const banner = document.getElementById("alertBanner");
+        const bannerText = document.getElementById("bannerText");
+        const dangerBorder = document.getElementById("dangerBorder");
+
+        if (data.fire_detected || data.smoke_detected) {
+          banner.className = "alert-banner banner-alert";
+          bannerText.innerText = `🚨 ${data.status.toUpperCase()}`;
+          dangerBorder.style.display = "block";
+        } else {
+          banner.className = "alert-banner banner-safe";
+          bannerText.innerText = "🛡️ STATUS: ALL CLEAR — NO ACTIVE THREATS";
+          dangerBorder.style.display = "none";
+        }
+
+        // 3. Source & Sound
+        document.getElementById("sourceTypeBadge").innerText = `${data.source_type} [${data.camera_source}]`;
+        document.getElementById("btnSoundToggle").innerText = `🔔 Sound: ${data.sound_enabled ? "ON" : "MUTED"}`;
+        document.getElementById("btnSmokeToggle").innerText = `💨 Smoke: ${data.smoke_enabled ? "ON" : "OFF"}`;
+
+        // 4. Incident Log Table
+        if (data.incident_log && data.incident_log.length > 0) {
+          const tbody = document.getElementById("incidentTableBody");
+          tbody.innerHTML = data.incident_log.map(item => {
+            let color = "#94a3b8";
+            if (item.severity === "DANGER") color = "#ef4444";
+            else if (item.severity === "WARNING") color = "#f59e0b";
+            else if (item.severity === "SUCCESS") color = "#10b981";
+
+            return `
+              <tr>
+                <td style="color:#64748b;">${item.time}</td>
+                <td style="color:${color}; font-weight:700;">${item.type}</td>
+                <td>${item.details}</td>
+                <td><span class="threat-badge" style="background:${color}22; color:${color};">${item.severity}</span></td>
+              </tr>
+            `;
+          }).join("");
+        }
+
+      } catch (err) {
+        console.error("Telemetry fetch error:", err);
+      }
+    }
+
+    setInterval(fetchStatus, 400);
+    fetchStatus();
+
+    // Switch Camera Source
+    async function switchCameraSource(source) {
+      document.querySelectorAll(".btn-preset").forEach(b => b.classList.remove("active"));
+      if (source === "0") document.getElementById("btnPreset0")?.classList.add("active");
+      else if (source === "1") document.getElementById("btnPreset1")?.classList.add("active");
+      else if (source === "mock") document.getElementById("btnPresetMock")?.classList.add("active");
+
+      showToast(`Connecting to camera source '${source}'...`, "⏳");
+      try {
+        const resp = await fetch("/api/switch_camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: source })
+        });
+        const data = await resp.json();
+        if (data.success) {
+          showToast(data.message, "✅");
+          // Force reload stream
+          const streamImg = document.getElementById("streamView");
+          streamImg.src = "/video_feed?t=" + new Date().getTime();
+        } else {
+          showToast(data.message, "❌");
+        }
+      } catch (e) {
+        showToast("Error switching camera source", "❌");
+      }
+    }
+
+    function focusCustomInput() {
+      const inp = document.getElementById("customInput");
+      inp.focus();
+      inp.placeholder = "Enter RTSP URL: rtsp://user:pass@ip:554/stream";
+    }
+
+    function submitCustomSource() {
+      const val = document.getElementById("customInput").value.trim();
+      if (!val) {
+        showToast("Please enter a valid RTSP or device index", "⚠️");
+        return;
+      }
+      switchCameraSource(val);
+    }
+
+    // Capture Snapshot
+    async function takeSnapshot() {
+      showToast("Saving evidence snapshot...", "📸");
+      try {
+        const resp = await fetch("/api/snapshot", { method: "POST" });
+        const data = await resp.json();
+        if (data.success) {
+          showToast(`Snapshot saved: ${data.filename}`, "✅");
+        } else {
+          showToast(data.message || "Failed to save snapshot", "❌");
+        }
+      } catch (e) {
+        showToast("Error capturing snapshot", "❌");
+      }
+    }
+
+    // Toggle Sound
+    async function toggleSound() {
+      try {
+        const resp = await fetch("/api/toggle_sound", { method: "POST" });
+        const data = await resp.json();
+        showToast(`Audio alarm ${data.enabled ? "Enabled" : "Muted"}`, data.enabled ? "🔔" : "🔕");
+      } catch (e) {
+        showToast("Error toggling sound", "❌");
+      }
+    }
+
+    // Toggle Smoke Detection
+    async function toggleSmoke() {
+      try {
+        const resp = await fetch("/api/toggle_smoke", { method: "POST" });
+        const data = await resp.json();
+        showToast(`Smoke Detection ${data.enabled ? "ENABLED" : "DISABLED"}`, data.enabled ? "💨" : "🚫");
+        document.getElementById("btnSmokeToggle").innerText = `💨 Smoke: ${data.enabled ? "ON" : "OFF"}`;
+      } catch (e) {
+        showToast("Error toggling smoke detection", "❌");
+      }
+    }
+
+    // Update Sensitivity
+    async function updateSensitivity(val) {
+      document.getElementById("sensValue").innerText = parseFloat(val).toFixed(2);
+      try {
+        const resp = await fetch("/api/sensitivity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ threshold: parseFloat(val) })
+        });
+        const data = await resp.json();
+        showToast(`Fire Sensitivity Threshold: ${data.threshold}`, "🎚️");
+      } catch (e) {
+        showToast("Error setting sensitivity", "❌");
+      }
+    }
+  </script>
+</body>
+</html>
