@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FireSight-AI Mobile</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="apple-touch-icon" href="/static/icon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -310,6 +313,82 @@
       cursor: pointer;
     }
 
+    /* CCTV Credentials Card */
+    .cctv-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cctv-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cctv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .cctv-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .cctv-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .cctv-input, .cctv-select {
+      width: 100%;
+      background: #1f2937;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: #fff;
+      padding: 9px 10px;
+      font-size: 0.82rem;
+      outline: none;
+    }
+
+    .cctv-input:focus, .cctv-select:focus {
+      border-color: var(--accent-orange);
+    }
+
+    .pass-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .pass-toggle {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn-orange {
+      background: var(--accent-orange);
+      color: #fff;
+    }
+
     /* Toast */
     #toast {
       position: fixed;
@@ -351,7 +430,7 @@
 
     <!-- 1. Live Camera Stream -->
     <div class="stream-card">
-      <img src="/video_feed" class="stream-feed" alt="Live CCTV Video Feed">
+      <img id="streamView" src="/video_feed" class="stream-feed" alt="Live CCTV Video Feed">
       <div class="stream-overlay-tag" id="camTag">SOURCE: WEBCAM (0)</div>
     </div>
 
@@ -422,6 +501,85 @@
       </button>
     </div>
 
+    <div class="controls-row">
+      <button class="ctrl-btn" id="btnPhoneCam" onclick="togglePhoneCamera()" style="background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+        📱 Use Phone Camera
+      </button>
+      <button class="ctrl-btn" id="btnFlipCam" onclick="flipPhoneCamera()" disabled style="opacity: 0.5;">
+        🔄 Flip Rear / Front
+      </button>
+    </div>
+
+    <!-- Hidden video/canvas for capturing phone camera frames -->
+    <video id="phoneVideoPreview" autoplay playsinline muted style="display:none;"></video>
+    <canvas id="phoneCanvas" style="display:none;"></canvas>
+
+    <!-- 5. CCTV Camera Login (IP + ID + Password) -->
+    <div class="cctv-card">
+      <div class="cctv-title">
+        <span>📹 CONNECT CCTV CAMERA (ID & PASSWORD)</span>
+      </div>
+
+      <div class="cctv-grid">
+        <div class="cctv-field">
+          <label class="cctv-label">Protocol</label>
+          <select id="cctvProto" class="cctv-select" onchange="onProtoChange()">
+            <option value="rtsp">RTSP (CCTV / NVR)</option>
+            <option value="http">HTTP (IP Webcam)</option>
+          </select>
+        </div>
+        <div class="cctv-field">
+          <label class="cctv-label">Port</label>
+          <input type="text" id="cctvPort" class="cctv-input" value="554" placeholder="554 or 8080">
+        </div>
+      </div>
+
+      <div class="cctv-field">
+        <label class="cctv-label">Camera IP Address or Full Stream URL</label>
+        <input type="text" id="cctvHost" class="cctv-input" placeholder="192.168.1.100 or rtsp://...">
+      </div>
+
+      <div class="cctv-grid">
+        <div class="cctv-field">
+          <label class="cctv-label">Camera ID (Username)</label>
+          <input type="text" id="cctvUser" class="cctv-input" placeholder="admin" autocomplete="username">
+        </div>
+        <div class="cctv-field">
+          <label class="cctv-label">Password</label>
+          <div class="pass-wrap">
+            <input type="password" id="cctvPass" class="cctv-input" style="padding-right:32px;" placeholder="••••••" autocomplete="current-password">
+            <button type="button" class="pass-toggle" onclick="togglePassVisibility()">👁️</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cctv-field">
+        <label class="cctv-label">Stream Path Preset (Optional)</label>
+        <select id="cctvPreset" class="cctv-select" onchange="applyPathPreset()">
+          <option value="/stream1">Generic / TP-Link Tapo (/stream1)</option>
+          <option value="/Streaming/Channels/101">Hikvision (/Streaming/Channels/101)</option>
+          <option value="/cam/realmonitor?channel=1&subtype=0">Dahua / CP Plus (/cam/realmonitor...)</option>
+          <option value="/h264Preview_01_main">Reolink (/h264Preview_01_main)</option>
+          <option value="/video">Android IP Webcam HTTP (/video)</option>
+          <option value="">Custom (use path from URL above)</option>
+        </select>
+      </div>
+
+      <div class="cctv-field">
+        <label class="cctv-label">Stream Path</label>
+        <input type="text" id="cctvPath" class="cctv-input" value="/stream1" placeholder="/stream1">
+      </div>
+
+      <div class="controls-row">
+        <button class="btn btn-orange" id="btnConnectCctv" onclick="connectCctv()">
+          🔌 Connect CCTV
+        </button>
+        <button class="btn btn-outline" onclick="useWebcam()">
+          💻 Use Webcam (0)
+        </button>
+      </div>
+    </div>
+
   </div>
 
   <!-- Toast Notification -->
@@ -467,6 +625,9 @@
           title.innerText = "DEAD MAN'S SWITCH ENGAGED";
           sub.innerText = `Fire Threat Active (${Math.round(data.fire_confidence)}% Conf) with ${data.person_count} occupants!`;
           countBox.style.display = "block";
+          if (window.AndroidNativeCamera && typeof window.AndroidNativeCamera.vibrateAlert === "function") {
+            window.AndroidNativeCamera.vibrateAlert();
+          }
 
           if (!countdownInterval) {
             fakeCountdown = 60;
@@ -547,6 +708,7 @@
     }
 
     async function toggleMockFeed() {
+      stopPhoneCamera();
       isMock = !isMock;
       const target = isMock ? "mock" : "0";
       const resp = await fetch("/api/switch_camera", {
@@ -555,7 +717,263 @@
         body: JSON.stringify({ source: target })
       });
       const data = await resp.json();
+      if (data.success) {
+        document.getElementById("streamView").src = "/video_feed?t=" + Date.now();
+      }
       showToast(isMock ? "Switched to Synthetic Mock Stream" : "Switched to Laptop Webcam");
+    }
+
+    // =====================================================
+    // PHONE CAMERA STREAMING (Browser -> Python AI Server)
+    // =====================================================
+    let phoneStream = null;
+    let phoneActive = false;
+    let phoneFacingMode = "environment"; // "environment" = Rear, "user" = Front
+
+    function updatePhoneButtons() {
+      const btnCam = document.getElementById("btnPhoneCam");
+      const btnFlip = document.getElementById("btnFlipCam");
+      if (phoneActive) {
+        btnCam.innerText = "⏹️ Stop Phone Cam";
+        btnCam.style.background = "rgba(239, 68, 68, 0.2)";
+        btnCam.style.borderColor = "rgba(239, 68, 68, 0.5)";
+        btnCam.style.color = "#fca5a5";
+        btnFlip.disabled = false;
+        btnFlip.style.opacity = "1";
+      } else {
+        btnCam.innerText = "📱 Use Phone Camera";
+        btnCam.style.background = "rgba(56, 189, 248, 0.15)";
+        btnCam.style.borderColor = "rgba(56, 189, 248, 0.4)";
+        btnCam.style.color = "#38bdf8";
+        btnFlip.disabled = true;
+        btnFlip.style.opacity = "0.5";
+      }
+    }
+
+    async function togglePhoneCamera() {
+      if (phoneActive) {
+        stopPhoneCamera();
+        await useWebcam();
+        return;
+      }
+      await startPhoneCamera();
+    }
+
+    async function flipPhoneCamera() {
+      if (!phoneActive) return;
+      phoneFacingMode = phoneFacingMode === "environment" ? "user" : "environment";
+      stopPhoneCamera();
+      await startPhoneCamera();
+      showToast(phoneFacingMode === "environment" ? "📷 Switched to Rear Camera" : "🤳 Switched to Front Camera");
+    }
+
+    async function startPhoneCamera() {
+      // If running inside the Native FireSight Android APK, use native Camera bridge (works on plain HTTP Wi-Fi too!)
+      if (window.AndroidNativeCamera && typeof window.AndroidNativeCamera.startCamera === "function") {
+        try {
+          await fetch("/api/switch_camera", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ source: "phone" })
+          });
+          const ok = window.AndroidNativeCamera.startCamera(phoneFacingMode === "user");
+          if (!ok) {
+            showToast("⚠️ Please grant Camera permission to FireSight-AI.");
+            return;
+          }
+          isMock = false;
+          phoneActive = true;
+          updatePhoneButtons();
+          document.getElementById("streamView").src = "/video_feed?t=" + Date.now();
+          showToast("📱 Native Phone Camera Live! Streaming to AI...");
+          return;
+        } catch (err) {
+          showToast("❌ Could not start native Android camera.");
+          return;
+        }
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("⚠️ Open via USB (localhost:5000/mobile) or HTTPS link to use phone camera.");
+        alert(
+          "Mobile browsers require localhost (via USB wire) or HTTPS to access your phone camera.\n\n" +
+          "Easiest Way (USB Wire):\n" +
+          "1. Connect phone via USB & double-click 'run_usb_phone.bat'.\n" +
+          "2. Open http://localhost:5000/mobile on your phone.\n" +
+          "3. Tap 'Use Phone Camera' and Allow!\n\n" +
+          "Or over Wi-Fi/4G:\n" +
+          "Double-click 'connect_phone.bat' and open the https:// link."
+        );
+        return;
+      }
+
+      try {
+        phoneStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: phoneFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+
+        const videoEl = document.getElementById("phoneVideoPreview");
+        videoEl.srcObject = phoneStream;
+        await videoEl.play();
+
+        await fetch("/api/switch_camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: "phone" })
+        });
+
+        isMock = false;
+        phoneActive = true;
+        updatePhoneButtons();
+        document.getElementById("streamView").src = "/video_feed?t=" + Date.now();
+        showToast("📱 Phone Camera Live! Streaming to AI...");
+        pumpPhoneFrames();
+      } catch (err) {
+        stopPhoneCamera();
+        showToast("❌ Camera permission denied or unavailable.");
+      }
+    }
+
+    function stopPhoneCamera() {
+      phoneActive = false;
+      if (window.AndroidNativeCamera && typeof window.AndroidNativeCamera.stopCamera === "function") {
+        try { window.AndroidNativeCamera.stopCamera(); } catch (e) {}
+      }
+      if (phoneStream) {
+        phoneStream.getTracks().forEach(t => t.stop());
+        phoneStream = null;
+      }
+      updatePhoneButtons();
+    }
+
+    async function pumpPhoneFrames() {
+      const videoEl = document.getElementById("phoneVideoPreview");
+      const canvas = document.getElementById("phoneCanvas");
+      const ctx = canvas.getContext("2d");
+
+      while (phoneActive) {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+          const targetW = Math.min(640, videoEl.videoWidth);
+          const scale = targetW / videoEl.videoWidth;
+          const targetH = Math.round(videoEl.videoHeight * scale);
+
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+          }
+
+          ctx.drawImage(videoEl, 0, 0, targetW, targetH);
+
+          await new Promise(resolve => {
+            canvas.toBlob(async (blob) => {
+              if (blob && phoneActive) {
+                try {
+                  const fd = new FormData();
+                  fd.append("frame", blob, "phone.jpg");
+                  await fetch("/api/phone_frame", { method: "POST", body: fd });
+                } catch (e) {}
+              }
+              resolve();
+            }, "image/jpeg", 0.72);
+          });
+        }
+        await new Promise(r => setTimeout(r, 70)); // ~10-12 FPS smooth upload
+      }
+    }
+
+    function onProtoChange() {
+      const proto = document.getElementById("cctvProto").value;
+      const portEl = document.getElementById("cctvPort");
+      const pathEl = document.getElementById("cctvPath");
+      if (proto === "http" && portEl.value === "554") {
+        portEl.value = "8080";
+        pathEl.value = "/video";
+      } else if (proto === "rtsp" && portEl.value === "8080") {
+        portEl.value = "554";
+        pathEl.value = "/stream1";
+      }
+    }
+
+    function applyPathPreset() {
+      const preset = document.getElementById("cctvPreset").value;
+      document.getElementById("cctvPath").value = preset;
+      if (preset === "/video") {
+        document.getElementById("cctvProto").value = "http";
+        document.getElementById("cctvPort").value = "8080";
+      }
+    }
+
+    function togglePassVisibility() {
+      const passEl = document.getElementById("cctvPass");
+      passEl.type = passEl.type === "password" ? "text" : "password";
+    }
+
+    async function connectCctv() {
+      stopPhoneCamera();
+      const host = document.getElementById("cctvHost").value.trim();
+      const username = document.getElementById("cctvUser").value.trim();
+      const password = document.getElementById("cctvPass").value;
+      const protocol = document.getElementById("cctvProto").value;
+      const port = document.getElementById("cctvPort").value.trim();
+      const stream_path = document.getElementById("cctvPath").value.trim();
+
+      if (!host) {
+        showToast("⚠️ Please enter the CCTV IP address or stream URL.");
+        return;
+      }
+
+      const btn = document.getElementById("btnConnectCctv");
+      btn.disabled = true;
+      btn.innerText = "⏳ Connecting...";
+      showToast("Connecting to CCTV camera...");
+
+      try {
+        const resp = await fetch("/api/switch_camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source: host,
+            username: username,
+            password: password,
+            protocol: protocol,
+            port: port,
+            stream_path: stream_path
+          })
+        });
+        const data = await resp.json();
+        if (data.success) {
+          isMock = false;
+          document.getElementById("streamView").src = "/video_feed?t=" + Date.now();
+          showToast("✅ CCTV Connected!");
+          updateStatus();
+        } else {
+          showToast("❌ " + (data.message || "Failed to connect to CCTV"));
+        }
+      } catch (e) {
+        showToast("❌ Network error connecting to CCTV");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🔌 Connect CCTV";
+      }
+    }
+
+    async function useWebcam() {
+      stopPhoneCamera();
+      isMock = false;
+      const resp = await fetch("/api/switch_camera", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: "0" })
+      });
+      const data = await resp.json();
+      if (data.success) {
+        document.getElementById("streamView").src = "/video_feed?t=" + Date.now();
+        showToast("💻 Switched to Laptop Webcam (0)");
+        updateStatus();
+      } else {
+        showToast("❌ " + (data.message || "Webcam not available"));
+      }
     }
   </script>
 </body>

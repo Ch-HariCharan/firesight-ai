@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>FireSight-AI | Live Surveillance Portal</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b0f19;
+      --bg-card: #111827;
+      --border: rgba(255, 255, 255, 0.08);
+      --orange: #f97316;
+      --red: #ef4444;
+      --green: #10b981;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg-dark);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      padding-bottom: 36px;
+    }
+
+    body.danger-flash {
+      box-shadow: inset 0 0 42px rgba(239, 68, 68, 0.45);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      background: rgba(11, 15, 25, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg, #f97316, #ef4444);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .brand-title { font-size: 1.05rem; font-weight: 900; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 0.64rem; color: var(--orange); font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: var(--red);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem; font-weight: 700;
+    }
+    .status-pill.online {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--green);
+    }
+    .status-pill.alert {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: var(--red);
+      color: #fff;
+    }
+
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.9); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.5; }
+      100% { transform: scale(0.9); opacity: 1; }
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    /* Home Connect Gate Card */
+    .gate-card {
+      max-width: 520px;
+      margin: 36px auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    .gate-icon { font-size: 46px; margin-bottom: 10px; }
+    .gate-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 6px; }
+    .gate-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.5; margin-bottom: 18px; }
+
+    /* Live Grid */
+    .live-grid {
+      display: none;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 880px) {
+      .live-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .stream-card {
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      min-height: 220px;
+    }
+    .stream-feed { width: 100%; height: auto; display: block; object-fit: contain; }
+    .stream-tag {
+      position: absolute; top: 8px; left: 8px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 4px 8px; border-radius: 6px;
+      font-size: 0.68rem; font-family: 'JetBrains Mono', monospace; color: #e2e8f0;
+    }
+    .stream-fps {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 4px 8px; border-radius: 6px;
+      font-size: 0.68rem; font-family: 'JetBrains Mono', monospace; color: var(--amber);
+    }
+
+    .metrics-row {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+    }
+    .mini-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 8px; text-align: center;
+    }
+    .mini-label { font-size: 0.65rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .mini-val { font-size: 1.2rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; margin-top: 3px; }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .btn {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 12px; font-weight: 800; font-size: 0.82rem; cursor: pointer;
+      color: #fff; background: #1f2937;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-orange { background: var(--orange); border-color: var(--orange); }
+    .btn-green { background: var(--green); border-color: var(--green); }
+    .btn-red { background: var(--red); border-color: var(--red); }
+    .btn-blue { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); color: var(--blue); }
+
+    .right-col { display: flex; flex-direction: column; gap: 12px; }
+
+    .dms-card.safe { border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.05); }
+    .dms-card.alert { border-color: var(--red); background: rgba(239, 68, 68, 0.12); box-shadow: 0 0 24px rgba(239, 68, 68, 0.25); }
+
+    .countdown-wrap { display: none; text-align: center; padding: 12px 0; }
+    .countdown-ring {
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 80px; height: 80px; border-radius: 50%;
+      border: 3px solid var(--red); background: rgba(239, 68, 68, 0.15);
+    }
+    .countdown-num { font-size: 30px; font-weight: 900; color: var(--red); font-family: 'JetBrains Mono', monospace; }
+    .countdown-unit { font-size: 8px; font-weight: 800; color: #fca5a5; letter-spacing: 1px; }
+
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; text-align: left; }
+    .field label { font-size: 0.68rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .input, .select {
+      width: 100%; background: #1f2937; border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px; color: #fff; padding: 9px 10px; font-size: 0.82rem; outline: none;
+    }
+    .input:focus { border-color: var(--orange); }
+
+    .cctv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pass-wrap { position: relative; display: flex; align-items: center; }
+    .pass-toggle { position: absolute; right: 8px; background: transparent; border: none; color: var(--muted); cursor: pointer; }
+
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1f2937; border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 10px 18px; border-radius: 10px; font-size: 0.82rem; font-weight: 600;
+      display: none; z-index: 300; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      max-width: 90vw; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="brand">
+      <div class="brand-icon">🔥</div>
+      <div>
+        <div class="brand-title">FIRESIGHT-AI</div>
+        <div class="brand-sub">SURVEILLANCE PORTAL</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btnSwitchHost" onclick="showServerGate()" style="display:none; padding:6px 10px; font-size:0.72rem; width:auto;">
+        ⚙️ Server
+      </button>
+      <div class="status-pill" id="headerPill">
+        <span class="dot"></span>
+        <span id="headerStatusText">OFFLINE</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 1. HOME GATE: Shown when Laptop Server is Offline or Not Yet Connected -->
+    <section class="gate-card" id="gateCard">
+      <div class="gate-icon" id="gateIcon">📡</div>
+      <div class="gate-title" id="gateTitle">Connect to FireSight-AI Server</div>
+      <div class="gate-desc" id="gateDesc">
+        Start the server on the host laptop (<code>connect_phone.bat</code> or <code>python app.py</code>) and enter the active server URL below. When the host server is offline, live surveillance is paused.
+      </div>
+
+      <div class="field">
+        <label>Active Host Server URL</label>
+        <input type="text" id="serverInput" class="input" placeholder="https://xxxxxx.a.pinggy.link">
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+        <button class="btn btn-orange" id="btnConnectHost" onclick="connectToHost()">
+          🔌 Connect to Live Server
+        </button>
+        <button class="btn" onclick="tryReconnect()">
+          🔄 Check Server Status Again
+        </button>
+      </div>
+
+      <div id="gateHint" style="font-size:0.74rem; color:var(--muted); margin-top:14px; line-height:1.45;">
+        Tip: Share a 1-click link with anyone using:<br>
+        <code style="color:#fdba74;">?server=https://your-tunnel-link</code>
+      </div>
+    </section>
+
+    <!-- 2. LIVE DASHBOARD: Shown ONLY while Host Server is Online -->
+    <section class="live-grid" id="liveGrid">
+      <!-- Left Column: Live Video & Telemetry -->
+      <div>
+        <div class="stream-card">
+          <img id="streamView" class="stream-feed" alt="Live FireSight Stream" onerror="onStreamError()">
+          <div class="stream-tag" id="camTag">SOURCE: WEBCAM (0)</div>
+          <div class="stream-fps" id="fpsTag">0.0 FPS</div>
+        </div>
+
+        <div id="tunnelAuthTip" style="display:none; margin-top:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); border-radius:10px; padding:10px; font-size:0.76rem; color:#fde68a; text-align:center;">
+          Video waiting for tunnel verification —
+          <a id="tunnelAuthLink" href="#" target="_blank" style="color:#fff; font-weight:800; text-decoration:underline;">
+            Tap here once to open tunnel
+          </a>, then tap Reload below.
+        </div>
+
+        <div class="metrics-row">
+          <div class="mini-card">
+            <div class="mini-label">Occupants</div>
+            <div class="mini-val" id="valPeople" style="color:var(--blue);">0</div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-label">Fire Threat</div>
+            <div class="mini-val" id="valFire" style="color:var(--red);">0%</div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-label">Smoke Threat</div>
+            <div class="mini-val" id="valSmoke" style="color:var(--amber);">0%</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" id="btnSound" onclick="toggleSound()">🔔 Siren: ON</button>
+          <button class="btn" id="btnSmoke" onclick="toggleSmoke()">💨 Smoke: ON</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" onclick="takeSnapshot()">📸 Capture Snapshot</button>
+          <button class="btn" id="btnMock" onclick="toggleMock()">🧪 Switch to Mock</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-blue" id="btnPhoneCam" onclick="togglePhoneCamera()">📱 Use Phone Camera</button>
+          <button class="btn" id="btnFlipCam" onclick="flipPhoneCamera()" disabled>🔄 Flip Rear/Front</button>
+        </div>
+
+        <video id="phoneVideoPreview" autoplay playsinline muted style="display:none;"></video>
+        <canvas id="phoneCanvas" style="display:none;"></canvas>
+      </div>
+
+      <!-- Right Column: Dead Man's Switch + CCTV Credentials + Share Link -->
+      <div class="right-col">
+        <div class="card dms-card safe" id="dmsCard">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+            <span id="dmsIcon" style="font-size:26px;">🛡️</span>
+            <div>
+              <div id="dmsTitle" style="font-weight:800; font-size:0.95rem;">SYSTEM STATUS: ALL CLEAR</div>
+              <div id="dmsSub" style="font-size:0.75rem; color:var(--muted);">Monitoring active laptop server...</div>
+            </div>
+          </div>
+
+          <div class="countdown-wrap" id="countdownWrap">
+            <div class="countdown-ring">
+              <span class="countdown-num" id="countdownNum">60</span>
+              <span class="countdown-unit">SECONDS</span>
+            </div>
+            <div style="font-size:0.74rem; color:#fca5a5; font-weight:700; margin-top:6px;">
+              Auto-dispatching 911 unless cancelled!
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+            <button class="btn btn-green" onclick="disarmSwitch()">🛡️ FALSE ALARM / DISARM SWITCH</button>
+            <button class="btn btn-red" onclick="dispatchNow()">🚨 DISPATCH 911 / EMS NOW</button>
+          </div>
+        </div>
+
+        <!-- CCTV Login Card -->
+        <div class="card">
+          <div style="font-size:0.78rem; font-weight:800; color:var(--muted); margin-bottom:10px; letter-spacing:0.6px;">
+            📹 CONNECT CCTV CAMERA (ID &amp; PASSWORD)
+          </div>
+
+          <div class="cctv-grid">
+            <div class="field">
+              <label>Protocol</label>
+              <select id="cctvProto" class="select" onchange="onProtoChange()">
+                <option value="rtsp">RTSP (CCTV / NVR)</option>
+                <option value="http">HTTP (IP Webcam)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Port</label>
+              <input type="text" id="cctvPort" class="input" value="554" placeholder="554">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Camera IP or Stream URL</label>
+            <input type="text" id="cctvHost" class="input" placeholder="192.168.1.100 or rtsp://...">
+          </div>
+
+          <div class="cctv-grid">
+            <div class="field">
+              <label>Camera ID</label>
+              <input type="text" id="cctvUser" class="input" placeholder="admin">
+            </div>
+            <div class="field">
+              <label>Password</label>
+              <div class="pass-wrap">
+                <input type="password" id="cctvPass" class="input" style="padding-right:30px;" placeholder="••••••">
+                <button type="button" class="pass-toggle" onclick="togglePassVisibility()">👁️</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Stream Path</label>
+            <input type="text" id="cctvPath" class="input" value="/stream1" placeholder="/stream1">
+          </div>
+
+          <div class="btn-row" style="margin-top:4px;">
+            <button class="btn btn-orange" id="btnConnectCctv" onclick="connectCctv()">🔌 Connect CCTV</button>
+            <button class="btn" onclick="useWebcam()">💻 Use Webcam (0)</button>
+          </div>
+        </div>
+
+        <!-- Share Access Link Card -->
+        <div class="card">
+          <div style="font-size:0.76rem; font-weight:800; color:var(--muted); margin-bottom:8px;">
+            🔗 SHARE LIVE LINK WITH ANYONE
+          </div>
+          <button class="btn" onclick="copyShareLink()">📋 Copy 1-Click Live Link</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    // Optional: Put your static tunnel URL here if you have a permanent domain (e.g. ngrok static domain)
+    const DEFAULT_SERVER_URL = "";
+
+    let serverBase = "";
+    let pollTimer = null;
+    let offlineFailures = 0;
+    let isMock = false;
+    let countdownVal = 60;
+    let countdownTimer = null;
+
+    // Phone Camera Upload State
+    let phoneStream = null;
+    let phoneActive = false;
+    let phoneFacingMode = "environment";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.innerText = msg;
+      t.style.display = "block";
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => { t.style.display = "none"; }, 2800);
+    }
+
+    function normalizeBaseUrl(raw) {
+      let s = (raw || "").trim().replace(/\/+$/, "");
+      if (!s) return "";
+      if (!s.startsWith("http://") && !s.startsWith("https://")) s = "https://" + s;
+      if (s.endsWith("/mobile")) s = s.slice(0, -7);
+      return s;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign({ "X-Pinggy-No-Screen": "1" }, options.headers || {});
+      return fetch(`${serverBase}${path}`, Object.assign({}, options, { headers }));
+    }
+
+    // Boot: check ?server= query param -> localStorage -> DEFAULT_SERVER_URL
+    (function boot() {
+      const params = new URLSearchParams(window.location.search);
+      const fromParam = normalizeBaseUrl(params.get("server"));
+      const fromStorage = normalizeBaseUrl(localStorage.getItem("firesight_server_url"));
+      const initial = fromParam || fromStorage || normalizeBaseUrl(DEFAULT_SERVER_URL);
+
+      if (initial) {
+        document.getElementById("serverInput").value = initial;
+        connectToHost(initial, true);
+      }
+    })();
+
+    function showServerGate(reason) {
+      stopPhoneCamera();
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      document.getElementById("streamView").src = "";
+      document.body.classList.remove("danger-flash");
+
+      document.getElementById("liveGrid").style.display = "none";
+      document.getElementById("gateCard").style.display = "block";
+      document.getElementById("btnSwitchHost").style.display = "none";
+
+      const pill = document.getElementById("headerPill");
+      pill.className = "status-pill";
+      document.getElementById("headerStatusText").innerText = "OFFLINE";
+
+      if (reason) {
+        document.getElementById("gateIcon").innerText = "🔴";
+        document.getElementById("gateTitle").innerText = "Host Server Offline";
+        document.getElementById("gateDesc").innerText = reason;
+      }
+    }
+
+    async function tryReconnect() {
+      const val = document.getElementById("serverInput").value;
+      await connectToHost(val, false);
+    }
+
+    async function connectToHost(overrideUrl, silent = false) {
+      const target = normalizeBaseUrl(overrideUrl || document.getElementById("serverInput").value);
+      if (!target) {
+        if (!silent) showToast("⚠️ Please enter the active host server URL.");
+        return;
+      }
+
+      const btn = document.getElementById("btnConnectHost");
+      btn.disabled = true;
+      btn.innerText = "⏳ Checking Server...";
+      serverBase = target;
+
+      try {
+        const resp = await apiFetch("/api/status", { cache: "no-store" });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+
+        // Connected cleanly to live Python server!
+        offlineFailures = 0;
+        localStorage.setItem("firesight_server_url", serverBase);
+        document.getElementById("serverInput").value = serverBase;
+
+        document.getElementById("gateCard").style.display = "none";
+        document.getElementById("liveGrid").style.display = "grid";
+        document.getElementById("btnSwitchHost").style.display = "inline-flex";
+        document.getElementById("tunnelAuthTip").style.display = "none";
+        document.getElementById("tunnelAuthLink").href = serverBase;
+
+        document.getElementById("streamView").src = `${serverBase}/video_feed?t=${Date.now()}`;
+        applyStatus(data);
+
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(pollServerStatus, 900);
+        if (!silent) showToast("✅ Connected to Live FireSight-AI Server!");
+      } catch (err) {
+        showServerGate("The host laptop server is not running or unreachable at " + target + ". Start the server on the laptop first, then try again.");
+        if (!silent) showToast("❌ Host server is offline.");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🔌 Connect to Live Server";
+      }
+    }
+
+    async function pollServerStatus() {
+      if (!serverBase) return;
+      try {
+        const resp = await apiFetch("/api/status", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Server error");
+        const data = await resp.json();
+        offlineFailures = 0;
+        applyStatus(data);
+      } catch (e) {
+        offlineFailures++;
+        if (offlineFailures >= 4) {
+          showServerGate("Lost connection — the host laptop server was stopped.");
+        }
+      }
+    }
+
+    function applyStatus(data) {
+      document.getElementById("valPeople").innerText = data.person_count ?? 0;
+      document.getElementById("valFire").innerText = `${Math.round(data.fire_confidence || 0)}%`;
+      document.getElementById("valSmoke").innerText = data.smoke_enabled ? `${Math.round(data.smoke_confidence || 0)}%` : "OFF";
+      document.getElementById("camTag").innerText = `SOURCE: ${data.source_type || "Camera"}`;
+      document.getElementById("fpsTag").innerText = `${(data.fps || 0).toFixed(1)} FPS`;
+      document.getElementById("btnSound").innerText = `🔔 Siren: ${data.sound_enabled ? "ON" : "MUTED"}`;
+      document.getElementById("btnSmoke").innerText = `💨 Smoke: ${data.smoke_enabled ? "ON" : "OFF"}`;
+
+      const pill = document.getElementById("headerPill");
+      const pillText = document.getElementById("headerStatusText");
+      const card = document.getElementById("dmsCard");
+      const icon = document.getElementById("dmsIcon");
+      const title = document.getElementById("dmsTitle");
+      const sub = document.getElementById("dmsSub");
+      const cWrap = document.getElementById("countdownWrap");
+
+      if (data.fire_detected) {
+        document.body.classList.add("danger-flash");
+        pill.className = "status-pill alert";
+        pillText.innerText = "FIRE ALERT";
+        card.className = "card dms-card alert";
+        icon.innerText = "🚨";
+        title.innerText = "DEAD MAN'S SWITCH ENGAGED";
+        sub.innerText = `Fire (${Math.round(data.fire_confidence)}%) with ${data.person_count} occupant(s)`;
+        cWrap.style.display = "block";
+        if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+
+        if (!countdownTimer) {
+          countdownVal = 60;
+          document.getElementById("countdownNum").innerText = countdownVal;
+          countdownTimer = setInterval(() => {
+            countdownVal = Math.max(0, countdownVal - 1);
+            document.getElementById("countdownNum").innerText = countdownVal;
+            if (countdownVal === 0) {
+              clearInterval(countdownTimer);
+              countdownTimer = null;
+              title.innerText = "EMERGENCY DISPATCHED";
+              sub.innerText = "Automated emergency escalation completed.";
+              showToast("🚨 911 Emergency Dispatched!");
+            }
+          }, 1000);
+        }
+      } else {
+        document.body.classList.remove("danger-flash");
+        pill.className = "status-pill online";
+        pillText.innerText = "LIVE";
+        card.className = "card dms-card safe";
+        icon.innerText = "🛡️";
+        title.innerText = "SYSTEM STATUS: ALL CLEAR";
+        sub.innerText = "Connected to host laptop server";
+        cWrap.style.display = "none";
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      }
+    }
+
+    function onStreamError() {
+      if (serverBase && document.getElementById("liveGrid").style.display === "grid") {
+        document.getElementById("tunnelAuthTip").style.display = "block";
+      }
+    }
+
+    // Remote Controls
+    async function disarmSwitch() {
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      document.getElementById("countdownWrap").style.display = "none";
+      document.getElementById("dmsCard").className = "card dms-card safe";
+      document.getElementById("dmsTitle").innerText = "DISARMED / FALSE ALARM";
+      showToast("🛡️ Dead Man's Switch Disarmed");
+    }
+
+    function dispatchNow() {
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      document.getElementById("dmsTitle").innerText = "EMERGENCY DISPATCHED";
+      showToast("🚨 Manual 911 Override Sent!");
+    }
+
+    async function toggleSound() {
+      const r = await apiFetch("/api/toggle_sound", { method: "POST" });
+      const d = await r.json();
+      showToast(`Siren: ${d.enabled ? "ON" : "MUTED"}`);
+      pollServerStatus();
+    }
+
+    async function toggleSmoke() {
+      const r = await apiFetch("/api/toggle_smoke", { method: "POST" });
+      const d = await r.json();
+      showToast(`Smoke Detection: ${d.enabled ? "ON" : "OFF"}`);
+      pollServerStatus();
+    }
+
+    async function takeSnapshot() {
+      const r = await apiFetch("/api/snapshot", { method: "POST" });
+      const d = await r.json();
+      if (d.success) showToast("📸 Snapshot saved on host laptop!");
+    }
+
+    async function toggleMock() {
+      stopPhoneCamera();
+      isMock = !isMock;
+      const r = await apiFetch("/api/switch_camera", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: isMock ? "mock" : "0" })
+      });
+      const d = await r.json();
+      if (d.success) document.getElementById("streamView").src = `${serverBase}/video_feed?t=${Date.now()}`;
+      showToast(isMock ? "Switched to Mock Simulation" : "Switched to Laptop Webcam (0)");
+    }
+
+    async function useWebcam() {
+      stopPhoneCamera();
+      isMock = false;
+      const r = await apiFetch("/api/switch_camera", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: "0" })
+      });
+      const d = await r.json();
+      if (d.success) document.getElementById("streamView").src = `${serverBase}/video_feed?t=${Date.now()}`;
+      showToast(d.success ? "💻 Laptop Webcam Active" : "❌ " + d.message);
+    }
+
+    function onProtoChange() {
+      const proto = document.getElementById("cctvProto").value;
+      const portEl = document.getElementById("cctvPort");
+      const pathEl = document.getElementById("cctvPath");
+      if (proto === "http" && portEl.value === "554") { portEl.value = "8080"; pathEl.value = "/video"; }
+      else if (proto === "rtsp" && portEl.value === "8080") { portEl.value = "554"; pathEl.value = "/stream1"; }
+    }
+
+    function togglePassVisibility() {
+      const el = document.getElementById("cctvPass");
+      el.type = el.type === "password" ? "text" : "password";
+    }
+
+    async function connectCctv() {
+      stopPhoneCamera();
+      const host = document.getElementById("cctvHost").value.trim();
+      if (!host) { showToast("⚠️ Enter CCTV IP or URL"); return; }
+
+      const btn = document.getElementById("btnConnectCctv");
+      btn.disabled = true; btn.innerText = "⏳ Connecting...";
+      try {
+        const r = await apiFetch("/api/switch_camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source: host,
+            username: document.getElementById("cctvUser").value.trim(),
+            password: document.getElementById("cctvPass").value,
+            protocol: document.getElementById("cctvProto").value,
+            port: document.getElementById("cctvPort").value.trim(),
+            stream_path: document.getElementById("cctvPath").value.trim()
+          })
+        });
+        const d = await r.json();
+        if (d.success) {
+          document.getElementById("streamView").src = `${serverBase}/video_feed?t=${Date.now()}`;
+          showToast("✅ CCTV Connected!");
+        } else {
+          showToast("❌ " + (d.message || "Failed to connect"));
+        }
+      } catch (e) {
+        showToast("❌ Failed reaching server");
+      } finally {
+        btn.disabled = false; btn.innerText = "🔌 Connect CCTV";
+      }
+    }
+
+    // Phone Camera Upload to Host Server
+    function updatePhoneButtons() {
+      const btn = document.getElementById("btnPhoneCam");
+      const flip = document.getElementById("btnFlipCam");
+      btn.innerText = phoneActive ? "⏹️ Stop Phone Cam" : "📱 Use Phone Camera";
+      flip.disabled = !phoneActive;
+    }
+
+    async function togglePhoneCamera() {
+      if (phoneActive) { stopPhoneCamera(); await useWebcam(); return; }
+      await startPhoneCamera();
+    }
+
+    async function flipPhoneCamera() {
+      if (!phoneActive) return;
+      phoneFacingMode = phoneFacingMode === "environment" ? "user" : "environment";
+      stopPhoneCamera();
+      await startPhoneCamera();
+    }
+
+    async function startPhoneCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("⚠️ Camera requires HTTPS (Vercel provides HTTPS!).");
+        return;
+      }
+      try {
+        phoneStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: phoneFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        const v = document.getElementById("phoneVideoPreview");
+        v.srcObject = phoneStream;
+        await v.play();
+        await apiFetch("/api/switch_camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: "phone" })
+        });
+        phoneActive = true;
+        updatePhoneButtons();
+        document.getElementById("streamView").src = `${serverBase}/video_feed?t=${Date.now()}`;
+        showToast("📱 Streaming Phone Camera to Host AI!");
+        pumpPhoneFrames();
+      } catch (e) {
+        stopPhoneCamera();
+        showToast("❌ Camera permission denied");
+      }
+    }
+
+    function stopPhoneCamera() {
+      phoneActive = false;
+      if (phoneStream) {
+        phoneStream.getTracks().forEach(t => t.stop());
+        phoneStream = null;
+      }
+      updatePhoneButtons();
+    }
+
+    async function pumpPhoneFrames() {
+      const v = document.getElementById("phoneVideoPreview");
+      const c = document.getElementById("phoneCanvas");
+      const cx = c.getContext("2d");
+      while (phoneActive) {
+        if (v.readyState >= 2 && v.videoWidth > 0) {
+          const tw = Math.min(640, v.videoWidth);
+          const th = Math.round(v.videoHeight * (tw / v.videoWidth));
+          if (c.width !== tw || c.height !== th) { c.width = tw; c.height = th; }
+          cx.drawImage(v, 0, 0, tw, th);
+          await new Promise(resolve => {
+            c.toBlob(async (blob) => {
+              if (blob && phoneActive) {
+                try {
+                  const fd = new FormData();
+                  fd.append("frame", blob, "phone.jpg");
+                  await apiFetch("/api/phone_frame", { method: "POST", body: fd });
+                } catch (e) {}
+              }
+              resolve();
+            }, "image/jpeg", 0.72);
+          });
+        }
+        await new Promise(r => setTimeout(r, 75));
+      }
+    }
+
+    function copyShareLink() {
+      if (!serverBase) return;
+      const shareUrl = `${window.location.origin}/?server=${encodeURIComponent(serverBase)}`;
+      navigator.clipboard?.writeText(shareUrl).then(() => {
+        showToast("🔗 Copied 1-click share link!");
+      }).catch(() => {
+        prompt("Share this link:", shareUrl);
+      });
+    }
+  </script>
+</body>
+</html>

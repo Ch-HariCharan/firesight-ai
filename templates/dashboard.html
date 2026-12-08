@@ -740,10 +740,39 @@
         </div>
 
         <div class="cctv-input-group">
-          <label class="cctv-label">Custom RTSP / HTTP Stream URL / Video Path:</label>
+          <label class="cctv-label">Camera IP / RTSP / HTTP Stream URL:</label>
           <div class="input-row">
-            <input type="text" id="customInput" class="cctv-input" placeholder="rtsp://192.168.1.100:554/stream or 0">
+            <input type="text" id="customInput" class="cctv-input" placeholder="192.168.1.100 or rtsp://192.168.1.100:554/stream1">
             <button class="btn-connect" onclick="submitCustomSource()">Connect</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:4px;">
+          <div class="cctv-input-group">
+            <label class="cctv-label">Camera ID (Username):</label>
+            <input type="text" id="cctvUser" class="cctv-input" placeholder="admin (optional)">
+          </div>
+          <div class="cctv-input-group">
+            <label class="cctv-label">Password:</label>
+            <input type="password" id="cctvPass" class="cctv-input" placeholder="•••••• (optional)">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr 1.6fr; gap:8px; margin-top:4px;">
+          <div class="cctv-input-group">
+            <label class="cctv-label">Protocol:</label>
+            <select id="cctvProto" class="cctv-input">
+              <option value="rtsp">RTSP</option>
+              <option value="http">HTTP</option>
+            </select>
+          </div>
+          <div class="cctv-input-group">
+            <label class="cctv-label">Port:</label>
+            <input type="text" id="cctvPort" class="cctv-input" value="554" placeholder="554">
+          </div>
+          <div class="cctv-input-group">
+            <label class="cctv-label">Stream Path:</label>
+            <input type="text" id="cctvPath" class="cctv-input" value="/stream1" placeholder="/stream1">
           </div>
         </div>
       </div>
@@ -902,18 +931,26 @@
     fetchStatus();
 
     // Switch Camera Source
-    async function switchCameraSource(source) {
+    async function switchCameraSource(source, creds = {}) {
       document.querySelectorAll(".btn-preset").forEach(b => b.classList.remove("active"));
       if (source === "0") document.getElementById("btnPreset0")?.classList.add("active");
       else if (source === "1") document.getElementById("btnPreset1")?.classList.add("active");
       else if (source === "mock") document.getElementById("btnPresetMock")?.classList.add("active");
+      else document.getElementById("btnPresetRtsp")?.classList.add("active");
 
       showToast(`Connecting to camera source '${source}'...`, "⏳");
       try {
         const resp = await fetch("/api/switch_camera", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: source })
+          body: JSON.stringify({
+            source: source,
+            username: creds.username || "",
+            password: creds.password || "",
+            protocol: creds.protocol || "rtsp",
+            port: creds.port || "",
+            stream_path: creds.stream_path || ""
+          })
         });
         const data = await resp.json();
         if (data.success) {
@@ -932,16 +969,22 @@
     function focusCustomInput() {
       const inp = document.getElementById("customInput");
       inp.focus();
-      inp.placeholder = "Enter RTSP URL: rtsp://user:pass@ip:554/stream";
+      inp.placeholder = "192.168.1.100 or rtsp://user:pass@ip:554/stream";
     }
 
     function submitCustomSource() {
       const val = document.getElementById("customInput").value.trim();
       if (!val) {
-        showToast("Please enter a valid RTSP or device index", "⚠️");
+        showToast("Please enter a valid CCTV IP, RTSP URL, or device index", "⚠️");
         return;
       }
-      switchCameraSource(val);
+      switchCameraSource(val, {
+        username: document.getElementById("cctvUser").value.trim(),
+        password: document.getElementById("cctvPass").value,
+        protocol: document.getElementById("cctvProto").value,
+        port: document.getElementById("cctvPort").value.trim(),
+        stream_path: document.getElementById("cctvPath").value.trim()
+      });
     }
 
     // Capture Snapshot

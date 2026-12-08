@@ -20,6 +20,15 @@ app = Flask(__name__)
 camera_manager: CameraStreamManager = None
 
 
+@app.after_request
+def add_cors_headers(response):
+    """Allow cross-origin requests from Vercel cloud frontend."""
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Pinggy-No-Screen"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
+
+
 def generate_frames():
     """Generator function that yields JPEG frames for MJPEG video streaming."""
     global camera_manager
@@ -68,15 +77,45 @@ def api_switch_camera():
     Dynamically switches video feed between:
     - Laptop camera ('0')
     - External USB camera ('1', '2')
-    - RTSP / HTTP IP CCTV stream ('rtsp://...', 'http://...')
+    - RTSP / HTTP IP CCTV stream ('rtsp://...', 'http://...') with optional ID & Password
     - Video files
     - Simulation mode ('mock')
     """
     global camera_manager
     data = request.get_json(force=True) or {}
     source = data.get("source", "0")
-    success, message = camera_manager.switch_camera(source)
+    username = data.get("username", "")
+    password = data.get("password", "")
+    protocol = data.get("protocol", "rtsp")
+    port = data.get("port", "")
+    stream_path = data.get("stream_path", "")
+    success, message = camera_manager.switch_camera(
+        new_source=source,
+        username=username,
+        password=password,
+        protocol=protocol,
+        port=port,
+        stream_path=stream_path,
+    )
     return jsonify({"success": success, "message": message})
+
+
+@app.route("/api/phone_frame", methods=["POST"])
+def api_phone_frame():
+    """Receives live JPEG frames uploaded from a mobile phone's camera."""
+    global camera_manager
+    frame_bytes = None
+    if "frame" in request.files:
+        frame_bytes = request.files["frame"].read()
+    elif request.data:
+        frame_bytes = request.data
+
+    if not frame_bytes:
+        return jsonify({"success": False, "message": "Empty frame payload"}), 400
+
+    rotation = request.args.get("rot", 0, type=int)
+    ok = camera_manager.push_phone_frame(frame_bytes, rotation=rotation)
+    return jsonify({"success": ok})
 
 
 @app.route("/api/snapshot", methods=["POST"])

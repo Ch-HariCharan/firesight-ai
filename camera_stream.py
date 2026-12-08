@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote, urlparse, urlunparse
 import cv2
 import numpy as np
 
@@ -26,6 +27,139 @@ from config import (
 from detector import FireSightDetector
 from hud import HUDOverlay
 from mock_camera import MockCameraStream
+
+
+def build_cctv_url(
+    source: str,
+    username: str = "",
+    password: str = "",
+    protocol: str = "rtsp",
+    port: str = "",
+    stream_path: str = "",
+) -> str:
+    """
+    Constructs a valid RTSP/HTTP CCTV URL from structured credentials or a raw URL/IP.
+    Safely URL-encodes special characters in Camera ID (username) and Password.
+    """
+    raw = (source or "").strip()
+    if not raw:
+        return "0"
+
+    if raw.lower() in ("mock", "phone") or raw.isdigit() or os.path.exists(raw):
+        return raw
+
+    proto = (protocol or "rtsp").strip().lower().rstrip(":/")
+    if proto not in ("rtsp", "rtsps", "http", "https"):
+        proto = "rtsp"
+
+    # Prepend scheme if user entered only an IP/hostname (e.g. 192.168.1.100 or 192.168.1.100/stream1)
+    if "://" not in raw:
+        raw = f"{proto}://{raw}"
+
+    parsed = urlparse(raw)
+    scheme = parsed.scheme or proto
+
+    # Extract host & port cleanly even if user supplied explicit port
+    hostname = parsed.hostname or ""
+    effective_port = parsed.port
+    if port and str(port).strip().isdigit() and not effective_port:
+        effective_port = int(str(port).strip())
+
+    # Use explicit ID/password if provided, otherwise preserve URL-embedded credentials
+    user_val = username.strip() if username else (parsed.username or "")
+    pass_val = password if password != "" else (parsed.password or "")
+
+    # Build netloc
+    host_part = hostname
+    if effective_port:
+        host_part = f"{hostname}:{effective_port}"
+
+    if user_val:
+        enc_user = quote(user_val, safe="")
+        enc_pass = quote(pass_val, safe="")
+        auth_part = f"{enc_user}:{enc_pass}@" if pass_val != "" else f"{enc_user}@"
+        netloc = f"{auth_part}{host_part}"
+    else:
+        netloc = host_part or parsed.netloc
+
+    # Path handling: use parsed path if present, else optional stream_path
+    path_part = parsed.path or ""
+    if (not path_part or path_part == "/") and stream_path and stream_path.strip():
+        sp = stream_path.strip()
+        path_part = sp if sp.startswith("/") else f"/{sp}"
+
+    return urlunparse((scheme, netloc, path_part, parsed.params, parsed.query, ""))
+
+
+def mask_stream_credentials(source: str) -> str:
+    """Masks embedded password in RTSP/HTTP URLs for safe logging and UI display."""
+    s = (source or "").strip()
+    if "://" not in s:
+        return s
+    try:
+        parsed = urlparse(s)
+        if parsed.password is None:
+            return s
+        host_part = parsed.hostname or ""
+        if parsed.port:
+            host_part = f"{host_part}:{parsed.port}"
+        user_part = parsed.username or ""
+        netloc = f"{user_part}:****@{host_part}" if user_part else host_part
+        return urlunparse((parsed.scheme, netloc, parsed.path, parsed.params, parsed.query, ""))
+    except Exception:
+        return s
+
+
+class PhoneCameraStream:
+    """
+    Thread-safe push-based video source fed by frames uploaded from a mobile phone browser.
+    Implements OpenCV VideoCapture-compatible .isOpened(), .read(), and .release().
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._event = threading.Event()
+        self._latest_frame: Optional[np.ndarray] = None
+        self._opened = True
+
+    def isOpened(self) -> bool:
+        return self._opened
+
+    def push_jpeg(self, jpeg_bytes: bytes, rotation: int = 0) -> bool:
+        if not self._opened or not jpeg_bytes:
+            return False
+        arr = np.frombuffer(jpeg_bytes, dtype=np.uint8)
+        frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if frame is None or frame.size == 0:
+            return False
+        if rotation == 90:
+            frame = cv2.rotate(frame, cv2.ROTATE_90_CLOCKWISE)
+        elif rotation == 180:
+            frame = cv2.rotate(frame, cv2.ROTATE_180)
+        elif rotation == 270:
+            frame = cv2.rotate(frame, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        with self._lock:
+            self._latest_frame = frame
+        self._event.set()
+        return True
+
+    def read(self):
+        if not self._opened:
+            return False, None
+        # Wait briefly for a fresh frame from the phone
+        triggered = self._event.wait(timeout=0.25)
+        if not self._opened:
+            return False, None
+        if triggered:
+            self._event.clear()
+        with self._lock:
+            if self._latest_frame is None:
+                return False, None
+            return True, self._latest_frame.copy()
+
+    def release(self):
+        self._opened = False
+        self._event.set()
 
 
 class CameraStreamManager:
@@ -82,6 +216,8 @@ class CameraStreamManager:
         s = source.strip().lower()
         if s == "mock":
             return "Simulation Feed"
+        elif s == "phone":
+            return "Phone Camera"
         elif s.startswith("rtsp://"):
             return "RTSP CCTV Camera"
         elif s.startswith("http://") or s.startswith("https://"):
@@ -98,6 +234,9 @@ class CameraStreamManager:
         if s.lower() == "mock":
             print("[CameraManager] Connecting to Synthetic Mock Feed...")
             return MockCameraStream(width=DEFAULT_FRAME_WIDTH, height=DEFAULT_FRAME_HEIGHT)
+        if s.lower() == "phone":
+            print("[CameraManager] Switching to Mobile Phone Camera input...")
+            return PhoneCameraStream()
 
         # Check integer index
         if s.isdigit():
@@ -117,10 +256,30 @@ class CameraStreamManager:
             return None
         else:
             # RTSP, HTTP, or File path
-            print(f"[CameraManager] Connecting to external stream/file: {s}...")
-            cap = cv2.VideoCapture(s)
+            masked = mask_stream_credentials(s)
+            print(f"[CameraManager] Connecting to external stream/file: {masked}...")
+            is_network_stream = s.lower().startswith(("rtsp://", "rtsps://", "http://", "https://"))
+            if is_network_stream:
+                # Prefer TCP transport and fast socket timeout so invalid IPs/credentials fail cleanly
+                os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp|timeout;5000000")
+                cap = cv2.VideoCapture(
+                    s,
+                    cv2.CAP_FFMPEG,
+                    [
+                        cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+                        5000,
+                        cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+                        5000,
+                    ],
+                )
+            else:
+                cap = cv2.VideoCapture(s)
+
             if cap.isOpened():
-                return cap
+                ret, test_frame = cap.read()
+                if ret and test_frame is not None and test_frame.size > 0:
+                    return cap
+                cap.release()
             return None
 
     def start(self, source: str = "0"):
@@ -146,15 +305,31 @@ class CameraStreamManager:
             self.thread = threading.Thread(target=self._capture_loop, daemon=True)
             self.thread.start()
 
-    def switch_camera(self, new_source: str) -> Tuple[bool, str]:
-        """Hot-switches camera source in real time."""
-        print(f"[CameraManager] Switching source to: {new_source}")
-        new_source = str(new_source).strip()
+    def switch_camera(
+        self,
+        new_source: str,
+        username: str = "",
+        password: str = "",
+        protocol: str = "rtsp",
+        port: str = "",
+        stream_path: str = "",
+    ) -> Tuple[bool, str]:
+        """Hot-switches camera source in real time (supports CCTV ID/password credentials)."""
+        resolved_source = build_cctv_url(
+            source=str(new_source),
+            username=username,
+            password=password,
+            protocol=protocol,
+            port=port,
+            stream_path=stream_path,
+        )
+        masked_source = mask_stream_credentials(resolved_source)
+        print(f"[CameraManager] Switching source to: {masked_source}")
 
         # Try opening new source first
-        test_cap = self._open_capture(new_source)
+        test_cap = self._open_capture(resolved_source)
         if test_cap is None or not test_cap.isOpened():
-            err = f"Failed to connect to source: '{new_source}'"
+            err = f"Failed to connect to '{masked_source}'. Verify IP, port, ID, password, and stream path."
             print(f"[CameraManager] {err}")
             with self.lock:
                 self.metrics["error_message"] = err
@@ -164,10 +339,10 @@ class CameraStreamManager:
         with self.lock:
             old_cap = self.cap
             self.cap = test_cap
-            self.current_source = new_source
+            self.current_source = masked_source
             self.metrics["is_connected"] = True
-            self.metrics["camera_source"] = new_source
-            self.metrics["source_type"] = self._determine_source_type(new_source)
+            self.metrics["camera_source"] = masked_source
+            self.metrics["source_type"] = self._determine_source_type(resolved_source)
             self.metrics["error_message"] = None
 
             # Reset tracker tracks for new perspective
@@ -177,7 +352,7 @@ class CameraStreamManager:
         if old_cap is not None:
             threading.Thread(target=old_cap.release, daemon=True).start()
 
-        msg = f"Successfully connected to {self.metrics['source_type']}"
+        msg = f"Successfully connected to {self.metrics['source_type']} ({masked_source})"
         self.add_incident_log("CAMERA_SWITCH", msg, "INFO")
         return True, msg
 
@@ -224,6 +399,16 @@ class CameraStreamManager:
             if len(self.incident_log) > 50:
                 self.incident_log.pop()
 
+    def push_phone_frame(self, jpeg_bytes: bytes, rotation: int = 0) -> bool:
+        """Accepts a JPEG frame from the mobile phone camera and feeds the detector."""
+        cap_obj = self.cap
+        if not isinstance(cap_obj, PhoneCameraStream):
+            ok, _ = self.switch_camera("phone")
+            if not ok:
+                return False
+            cap_obj = self.cap
+        return cap_obj.push_jpeg(jpeg_bytes, rotation=rotation) if isinstance(cap_obj, PhoneCameraStream) else False
+
     def capture_snapshot(self, prefix: str = "cctv_alert") -> Optional[str]:
         """Saves current live frame to alerts/ directory and logs event."""
         with self.lock:
@@ -262,7 +447,7 @@ class CameraStreamManager:
             ret, frame = cap_obj.read()
             if not ret or frame is None:
                 # Video file or disconnect handling
-                if isinstance(cap_obj, MockCameraStream):
+                if isinstance(cap_obj, (MockCameraStream, PhoneCameraStream)):
                     time.sleep(0.01)
                     continue
                 time.sleep(0.1)

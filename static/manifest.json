@@ -1,0 +1,17 @@
+{
+  "name": "FireSight-AI Mobile",
+  "short_name": "FireSight-AI",
+  "description": "Autonomous Fire, Smoke & Person CCTV Surveillance Mobile App",
+  "start_url": "/mobile",
+  "display": "standalone",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

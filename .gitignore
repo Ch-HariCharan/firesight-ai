@@ -29,6 +29,12 @@ node_modules/
 .expo/
 dist/
 
+# Android Studio / Gradle build caches
+FireSightAndroid/.gradle/
+FireSightAndroid/**/build/
+FireSightAndroid/local.properties
+*.apk
+
 # IDE and OS files
 .vscode/
 .idea/
